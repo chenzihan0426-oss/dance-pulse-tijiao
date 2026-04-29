@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - Key
+  push:
+    branches:
+      - main
+      - Key
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    name: Frontend / ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - dancepulse
+          - mobile
+          - desktop
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.app }}/frontend
+        run: npm ci
+
+      - name: Run tests
+        working-directory: ${{ matrix.app }}/frontend
+        run: npm test
+
+      - name: Build
+        working-directory: ${{ matrix.app }}/frontend
+        run: npm run build
+
+  backend:
+    name: Backend / ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - dancepulse
+          - mobile
+          - desktop
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ${{ matrix.app }}/backend/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r ${{ matrix.app }}/backend/requirements.txt
+
+      - name: Prepare shared backend test data
+        if: matrix.app != 'dancepulse'
+        run: |
+          rm -rf ${{ matrix.app }}/backend/data
+          cp -R dancepulse/backend/data ${{ matrix.app }}/backend/data
+
+      - name: Run tests
+        run: python -m pytest ${{ matrix.app }}/backend/tests
